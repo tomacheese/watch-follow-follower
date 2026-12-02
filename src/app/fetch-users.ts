@@ -36,10 +36,7 @@ export async function fetchAllUsers(
     let pageAdded = 0
     for (const item of response.data.data) {
       const snapshot = normalizeUserSnapshot(item)
-      if (!snapshot) {
-        continue
-      }
-      if (seen.has(snapshot.id)) {
+      if (!snapshot || seen.has(snapshot.id)) {
         continue
       }
       seen.add(snapshot.id)
