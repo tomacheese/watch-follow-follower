@@ -72,10 +72,12 @@ function validateCredentials(
   password: unknown,
   emailAddress: unknown
 ): void {
-  if (typeof username !== 'string' || !username) {
-    throw new Error('Config is missing twitter.username or twitter.password')
-  }
-  if (typeof password !== 'string' || !password) {
+  if (
+    typeof username !== 'string' ||
+    !username ||
+    typeof password !== 'string' ||
+    !password
+  ) {
     throw new Error('Config is missing twitter.username or twitter.password')
   }
   if (emailAddress !== undefined && typeof emailAddress !== 'string') {
