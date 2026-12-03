@@ -20,8 +20,8 @@
     "@types/node": "26.6.11",
     "@types/tough-cookie": "4.0.5",
     "eslint": "10.16.0",
+    "npm-run-all2": "9.1.0",
     "prettier": "3.10.1",
-    "run-z": "2.1.0",
     "typescript": "6.0.3"
   },
   "homepage": "https://github.com/tomacheese/watch-follow-follower",
@@ -34,10 +34,10 @@
   },
   "scripts": {
     "dev": "tsx watch ./src/main.ts",
-    "fix": "run-z fix:prettier fix:eslint",
+    "fix": "run-s fix:prettier fix:eslint",
     "fix:eslint": "eslint . -c eslint.config.mjs --fix",
     "fix:prettier": "prettier --write src",
-    "lint": "run-z lint:prettier,lint:eslint,lint:tsc",
+    "lint": "run-p lint:prettier lint:eslint lint:tsc",
     "lint:eslint": "eslint . -c eslint.config.mjs",
     "lint:prettier": "prettier --check src",
     "lint:tsc": "tsc",
