@@ -37,8 +37,11 @@ The Docker image sets `CONFIG_PATH`, `OUTPUT_DIR`, and `COOKIE_CACHE_PATH` to `/
 ### Run
 
 ```bash
+pnpm build
 pnpm start
 ```
+
+`pnpm build` compiles the TypeScript sources into `dist/` with `tsc`, and `pnpm start` runs the built `dist/main.js` with `node`. For development, `pnpm dev` runs the sources directly with `tsx` in watch mode.
 
 ## Environment Variables
 
@@ -96,7 +99,7 @@ docker run --rm \
   watch-follow-follower
 ```
 
-The Docker image runs `pnpm start` every 30 minutes via `entrypoint.sh`.
+The Docker image compiles the sources with `tsc` at build time and runs `node dist/main.js` every 30 minutes via `entrypoint.sh`. The final image contains only production dependencies and the compiled JavaScript.
 
 ### Docker Compose
 If you prefer Docker Compose, ensure `data/config.json` exists and run:

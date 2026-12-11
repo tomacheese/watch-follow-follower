@@ -9,7 +9,7 @@
 
 ## Overview
 
-Monitors the followers and following of an X (Twitter) account, diffs them against the previous run, and posts changes to a Discord webhook. It relies on unofficial APIs, so it can break when X changes. TypeScript on Node.js (ESM), run with `tsx`; there is no build step.
+Monitors the followers and following of an X (Twitter) account, diffs them against the previous run, and posts changes to a Discord webhook. It relies on unofficial APIs, so it can break when X changes. TypeScript on Node.js (ESM), compiled with `tsc` into `dist/` and run with `node`. `tsx` is used only for development (`pnpm dev`).
 
 ## Commands
 
@@ -17,8 +17,9 @@ Use `pnpm` (enforced by `preinstall`). Node.js version: see `.node-version`.
 
 ```bash
 pnpm install        # install dependencies
-pnpm dev            # run with tsx watch
-pnpm start          # run once (src/main.ts)
+pnpm dev            # run with tsx watch (src/main.ts)
+pnpm build          # compile with tsc into dist/
+pnpm start          # run once from the build output (node dist/main.js); run pnpm build first
 pnpm lint           # prettier --check, eslint, and tsc (type check)
 pnpm lint:tsc       # type check only
 pnpm fix            # prettier --write and eslint --fix
@@ -33,7 +34,7 @@ There are no automated tests. The minimum quality bar is `pnpm lint` passing (it
 - `src/core/`: `diff.ts` (added/removed diff), `normalize.ts` (API response to `UserSnapshot`, sorting), `retry.ts` (exponential backoff, 429 handling), `types.ts` (snapshot/diff file types).
 - `src/infra/`: `auth.ts` (login and cookie cache), `cycletls.ts` (CycleTLS-backed `fetch` for TLS fingerprinting, proxy support), `config.ts` (config file and environment variables), `fs.ts` (JSON file I/O), `remote-config-fetch.ts` (validated, cached fetch of the remote configs used by `twitter-openapi-typescript`).
 - `src/presentation/discord.ts`: Discord webhook notification.
-- `Dockerfile` / `entrypoint.sh`: the container runs `pnpm start` every 30 minutes. `docker.yml` and `nodejs-ci-pnpm.yml` delegate to reusable workflows in `book000/templates`.
+- `Dockerfile` / `entrypoint.sh`: the multi-stage image builds with `tsc` and the container runs `node dist/main.js` every 30 minutes. `docker.yml` and `nodejs-ci-pnpm.yml` delegate to reusable workflows in `book000/templates`.
 
 ## Conventions
 

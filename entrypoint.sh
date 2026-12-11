@@ -2,7 +2,7 @@
 
 while :
 do
-  pnpm start || true
+  node dist/main.js || true
 
   # Wait 30 minutes
   sleep 1800
