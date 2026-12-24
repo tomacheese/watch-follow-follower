@@ -160,6 +160,8 @@ function toJsonResponse(data: unknown): Response {
 /**
  * Fetch the URL once and validate status, Content-Type, JSON, and schema.
  * On failure, log diagnostics and throw.
+ * Diagnostics stay at `info` because the caller retries; only the outcome after
+ * all retries (cache fallback or thrown error) should reach GlitchTip.
  * @returns Validated, parsed data.
  */
 async function fetchAndValidate(
@@ -173,7 +175,7 @@ async function fetchAndValidate(
   const bodyText = await response.text()
 
   if (!response.ok) {
-    logger.error(
+    logger.info(
       `Remote config fetch failed: url=${url} status=${response.status} content-type=${contentType} body=${truncateBody(bodyText)}`
     )
     throw new Error(
@@ -182,7 +184,7 @@ async function fetchAndValidate(
   }
 
   if (contentType.includes('text/html')) {
-    logger.error(
+    logger.info(
       `Remote config fetch returned HTML content: url=${url} status=${response.status} content-type=${contentType} body=${truncateBody(bodyText)}`
     )
     throw new Error(`Remote config fetch returned HTML content: ${url}`)
@@ -194,18 +196,22 @@ async function fetchAndValidate(
   } catch (error) {
     const parseErrorMessage =
       error instanceof Error ? error.message : String(error)
-    logger.error(
+    logger.info(
       `Remote config response is not valid JSON: url=${url} status=${response.status} content-type=${contentType} parseError=${parseErrorMessage} body=${truncateBody(bodyText)}`
     )
-    throw new Error(`Remote config response is not valid JSON: ${url}`)
+    throw new Error(
+      `Remote config response is not valid JSON: ${url} parseError=${parseErrorMessage}`
+    )
   }
 
   const problems = target.validate(data)
   if (problems.length > 0) {
-    logger.error(
+    logger.info(
       `Remote config schema validation failed: url=${url} problems=${problems.join(', ')} body=${truncateBody(bodyText)}`
     )
-    throw new Error(`Remote config schema validation failed: ${url}`)
+    throw new Error(
+      `Remote config schema validation failed: ${url} problems=${problems.join(', ')}`
+    )
   }
 
   return data
