@@ -56,6 +56,7 @@ describe('cycleTLSFetchWithProxy request', () => {
   it.each<[string, HeadersInit]>([
     ['a Headers instance', new Headers({ 'x-a': '1' })],
     ['a plain object', { 'x-a': '1' }],
+    ['an array of pairs', [['x-a', '1']]],
     [
       'an iterable without entries()',
       {
@@ -64,15 +65,6 @@ describe('cycleTLSFetchWithProxy request', () => {
     ],
   ])('converts headers given as %s', async (_name, headers) => {
     const { options } = await send({ headers })
-
-    expect(options?.headers).toEqual({ 'x-a': '1' })
-  })
-
-  // Known bug: an array also has `entries()`, so it is read as index/pair
-  // entries and the array branch in `cycletls.ts` is unreachable. Callers in
-  // this app pass `Headers` or plain objects. Make this a normal test once fixed.
-  it.fails('converts headers given as an array', async () => {
-    const { options } = await send({ headers: [['x-a', '1']] })
 
     expect(options?.headers).toEqual({ 'x-a': '1' })
   })

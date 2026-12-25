@@ -39,14 +39,6 @@ function toError(error: unknown): Error {
   }
 }
 
-/**
- * Minimal shape shared by undici and headers-polyfill `Headers`.
- */
-interface HeadersLike {
-  entries?: () => IterableIterator<[string, string]>
-  [Symbol.iterator]?: () => Iterator<[string, string]>
-}
-
 let cycleTLSInstancePromise: Promise<CycleTLSClient> | null = null
 
 /**
@@ -76,23 +68,14 @@ export async function cycleTLSFetchWithProxy(
 
   const headers: Record<string, string> = {}
   if (init?.headers) {
-    const h = init.headers as HeadersLike
-    if (h.entries && typeof h.entries === 'function') {
-      for (const [key, value] of h.entries()) {
-        headers[key] = value
-      }
-    } else if (Array.isArray(init.headers)) {
-      for (const [key, value] of init.headers) {
-        headers[key] = value
-      }
-    } else if (typeof h[Symbol.iterator] === 'function') {
-      for (const [key, value] of init.headers as unknown as Iterable<
-        [string, string]
-      >) {
+    // `Headers`, arrays of pairs and other iterables all yield [key, value] pairs.
+    const iterable = init.headers as Partial<Iterable<[string, string]>>
+    if (typeof iterable[Symbol.iterator] === 'function') {
+      for (const [key, value] of iterable as Iterable<[string, string]>) {
         headers[key] = value
       }
     } else {
-      Object.assign(headers, init.headers as Record<string, string>)
+      Object.assign(headers, init.headers)
     }
   }
 
