@@ -43,6 +43,8 @@ pnpm start
 
 `pnpm build` compiles the TypeScript sources into `dist/` with `tsc`, and `pnpm start` runs the built `dist/main.js` with `node`. For development, `pnpm dev` runs the sources directly with `tsx` in watch mode.
 
+Run `pnpm test` to execute the test suite. It needs no network access or credentials.
+
 ## Environment Variables
 
 Required (if not using config file):

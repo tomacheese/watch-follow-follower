@@ -1,0 +1,92 @@
+import { describe, expect, it, vi } from 'vitest'
+import { sendDiscordNotification } from '../../src/presentation/discord.js'
+import { type UserSnapshot } from '../../src/core/types.js'
+import { user } from '../helpers.js'
+
+const WEBHOOK = 'https://discord.invalid/webhook'
+
+interface Body {
+  embeds: {
+    title: string
+    fields: { value: string }[]
+    footer: { text: string }
+    timestamp: string
+  }[]
+}
+
+const none = { added: [], removed: [] }
+
+async function notify(
+  followers: { added: UserSnapshot[]; removed: UserSnapshot[] },
+  following: { added: UserSnapshot[]; removed: UserSnapshot[] } = none,
+  response = new Response(null, { status: 204 })
+) {
+  const fetchMock = vi.fn<typeof fetch>(() => Promise.resolve(response))
+  vi.stubGlobal('fetch', fetchMock)
+  await sendDiscordNotification(WEBHOOK, {
+    targetUsername: 'me',
+    checkedAt: '2026-01-01T00:00:00.000Z',
+    followers,
+    following,
+  })
+  const body = fetchMock.mock.lastCall?.[1]?.body
+  return typeof body === 'string' ? (JSON.parse(body) as Body) : undefined
+}
+
+describe('sendDiscordNotification', () => {
+  it('sends nothing without changes', async () => {
+    await expect(notify(none)).resolves.toBeUndefined()
+  })
+
+  it('builds one embed per changed list with counts and links', async () => {
+    const body = await notify(
+      { added: [user('1', 'alice')], removed: [] },
+      { added: [], removed: [user('2', 'bob')] }
+    )
+
+    expect(body?.embeds.map((e) => e.title)).toEqual([
+      '👥 フォロワー',
+      '🔔 フォロー',
+    ])
+    expect(body?.embeds[0].fields.map((f) => f.value)).toEqual([
+      '1 (追加 1 / 削除 0)',
+      '追加: [@alice](https://twitter.com/alice)\n削除: なし',
+    ])
+    expect(body?.embeds[0].footer.text).toBe('チェック対象ユーザー: @me')
+    expect(body?.embeds[0].timestamp).toBe('2026-01-01T00:00:00.000Z')
+  })
+
+  it('omits the unchanged list', async () => {
+    const body = await notify(none, { added: [user('1')], removed: [] })
+
+    expect(body?.embeds).toHaveLength(1)
+  })
+
+  it.each([
+    ['short names', 'u', 15],
+    ['long names', 'x'.repeat(13), 8],
+  ])(
+    'keeps the field within 1024 characters for %s',
+    async (_name, prefix, shown) => {
+      const users = Array.from({ length: 100 }, (_, i) =>
+        user(String(i), `${prefix}${i}`)
+      )
+      const body = await notify({ added: users, removed: users })
+      const value = body?.embeds[0].fields[1].value ?? ''
+
+      expect(value.length).toBeLessThanOrEqual(1024)
+      expect(value.split('[@')).toHaveLength(shown * 2 + 1)
+      expect(value).toContain(`ほか ${100 - shown} 件`)
+    }
+  )
+
+  it('throws on a non-2xx response with its body', async () => {
+    await expect(
+      notify(
+        { added: [user('1')], removed: [] },
+        none,
+        new Response('bad embed', { status: 400, statusText: 'Bad Request' })
+      )
+    ).rejects.toThrow('Discord webhook failed: 400 Bad Request bad embed')
+  })
+})

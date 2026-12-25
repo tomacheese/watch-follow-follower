@@ -1,0 +1,29 @@
+[
+  {
+    "user": {
+      "restId": "1",
+      "legacy": {
+        "screenName": "alice",
+        "name": "Alice",
+        "verified": true,
+        "protected": true
+      },
+      "isBlueVerified": true
+    }
+  },
+  {
+    "user": {
+      "rest_id": "2",
+      "legacy": { "screen_name": "bob", "name": "Bob" },
+      "is_blue_verified": true
+    }
+  },
+  {
+    "user": {
+      "restId": "3",
+      "legacy": {},
+      "core": { "screenName": "carol", "name": "Carol" }
+    }
+  },
+  { "user": { "legacy": { "idStr": "4", "screenName": "dave" } } }
+]

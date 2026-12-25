@@ -12,7 +12,6 @@ Project overview, commands, architecture, and conventions are in [`AGENTS.md`](.
 
 ## Known patterns, do not flag
 
-- No automated tests exist; do not flag their absence.
 - `data/` is intentionally git-ignored.
 - Japanese text in `src/presentation/discord.ts` is intentional user-facing notification text.
 - Formatting is enforced by Prettier and ESLint.
