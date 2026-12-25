@@ -7,3 +7,5 @@ logs/
 .env
 .env.*
 tsconfig.tsbuildinfo
+coverage/
+.vitest/

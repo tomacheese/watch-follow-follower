@@ -22,10 +22,13 @@ pnpm build          # compile with tsc into dist/
 pnpm start          # run once from the build output (node dist/main.js); run pnpm build first
 pnpm lint           # prettier --check, eslint, and tsc (type check)
 pnpm lint:tsc       # type check only
+pnpm test           # vitest run --coverage
 pnpm fix            # prettier --write and eslint --fix
 ```
 
-There are no automated tests. The minimum quality bar is `pnpm lint` passing (it includes the `tsc` type check).
+Tests use Vitest and live in `test/**/*.test.ts`, mirroring `src/`, with synthetic fixtures (never real account data) in `test/fixtures/`. `test/setup.ts` keeps them hermetic: it redirects config, output, cookie, and log paths to a temporary directory, unsets `TWITTER_*`, `PROXY_*`, and `SENTRY_*` variables, and makes `fetch` reject. The coverage floor is defined only in `vitest.config.ts`. `test/tsconfig.json` type-checks the tests, and `pnpm lint` covers them. CI runs `pnpm test` in the required Node CI check.
+
+The minimum quality bar is `pnpm lint` (it includes the `tsc` type check) and `pnpm test` passing. Behaviour changes and bug fixes should come with tests.
 
 ## Architecture
 
@@ -54,5 +57,4 @@ There are no automated tests. The minimum quality bar is `pnpm lint` passing (it
 
 ## Review notes
 
-- Absence of automated tests is known and not a finding by itself.
 - Non-English text in `src/presentation/discord.ts` is intentional (user-facing notification text).

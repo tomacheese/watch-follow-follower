@@ -18,11 +18,13 @@
     "@book000/eslint-config": "1.17.18",
     "@types/node": "26.6.12",
     "@types/tough-cookie": "4.0.5",
+    "@vitest/coverage-v8": "5.1.2",
     "eslint": "10.17.0",
     "npm-run-all2": "9.1.0",
     "prettier": "3.10.3",
     "tsx": "4.23.16",
-    "typescript": "6.0.3"
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
   },
   "homepage": "https://github.com/tomacheese/watch-follow-follower",
   "license": "MIT",
@@ -37,12 +39,13 @@
     "dev": "tsx watch ./src/main.ts",
     "fix": "run-s fix:prettier fix:eslint",
     "fix:eslint": "eslint . -c eslint.config.mjs --fix",
-    "fix:prettier": "prettier --write src",
+    "fix:prettier": "prettier --write src test vitest.config.ts",
     "lint": "run-p lint:prettier lint:eslint lint:tsc",
     "lint:eslint": "eslint . -c eslint.config.mjs",
-    "lint:prettier": "prettier --check src",
-    "lint:tsc": "tsc",
+    "lint:prettier": "prettier --check src test vitest.config.ts",
+    "lint:tsc": "tsc && tsc -p test",
     "preinstall": "npx only-allow pnpm",
-    "start": "node dist/main.js"
+    "start": "node dist/main.js",
+    "test": "vitest run --coverage"
   }
 }
