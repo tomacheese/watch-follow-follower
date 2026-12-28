@@ -5,8 +5,16 @@ import { user } from '../helpers.js'
 describe('diffUsers', () => {
   it('reports added and removed users by ID, sorted by screen name', () => {
     const result = diffUsers(
-      [user('1', 'keep'), user('3', 'zoe'), user('2', 'amy')],
-      [user('1', 'keep'), user('5', 'yan'), user('4', 'ben')]
+      [
+        user('1', { screenName: 'keep' }),
+        user('3', { screenName: 'zoe' }),
+        user('2', { screenName: 'amy' }),
+      ],
+      [
+        user('1', { screenName: 'keep' }),
+        user('5', { screenName: 'yan' }),
+        user('4', { screenName: 'ben' }),
+      ]
     )
 
     expect(result.added.map((u) => u.screenName)).toEqual(['ben', 'yan'])
@@ -14,7 +22,12 @@ describe('diffUsers', () => {
   })
 
   it('does not treat a renamed user as a change', () => {
-    expect(diffUsers([user('1', 'old')], [user('1', 'new')])).toEqual({
+    expect(
+      diffUsers(
+        [user('1', { screenName: 'old' })],
+        [user('1', { screenName: 'new' })]
+      )
+    ).toEqual({
       added: [],
       removed: [],
     })

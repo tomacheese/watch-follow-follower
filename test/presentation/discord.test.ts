@@ -40,8 +40,8 @@ describe('sendDiscordNotification', () => {
 
   it('builds one embed per changed list with counts and links', async () => {
     const body = await notify(
-      { added: [user('1', 'alice')], removed: [] },
-      { added: [], removed: [user('2', 'bob')] }
+      { added: [user('1', { screenName: 'alice' })], removed: [] },
+      { added: [], removed: [user('2', { screenName: 'bob' })] }
     )
 
     expect(body?.embeds.map((e) => e.title)).toEqual([
@@ -69,7 +69,7 @@ describe('sendDiscordNotification', () => {
     'keeps the field within 1024 characters for %s',
     async (_name, prefix, shown) => {
       const users = Array.from({ length: 100 }, (_, i) =>
-        user(String(i), `${prefix}${i}`)
+        user(String(i), { screenName: `${prefix}${i}` })
       )
       const body = await notify({ added: users, removed: users })
       const value = body?.embeds[0].fields[1].value ?? ''
