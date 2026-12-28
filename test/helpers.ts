@@ -2,12 +2,11 @@ import { type UserSnapshot } from '../src/core/types.js'
 
 export function user(
   id: string,
-  screenName = `user${id}`,
   overrides: Partial<UserSnapshot> = {}
 ): UserSnapshot {
   return {
     id,
-    screenName,
+    screenName: `user${id}`,
     name: `Name ${id}`,
     verified: false,
     isBlueVerified: false,

@@ -16,9 +16,9 @@ describe('normalizeUserSnapshot', () => {
         isBlueVerified: true,
         protected: true,
       },
-      user('2', 'bob', { name: 'Bob', isBlueVerified: true }),
-      user('3', 'carol', { name: 'Carol' }),
-      user('4', 'dave', { name: '' }),
+      user('2', { screenName: 'bob', name: 'Bob', isBlueVerified: true }),
+      user('3', { screenName: 'carol', name: 'Carol' }),
+      user('4', { screenName: 'dave', name: '' }),
     ])
   })
 
@@ -31,7 +31,11 @@ describe('normalizeUserSnapshot', () => {
 
 describe('sortUsers', () => {
   it('sorts by screen name then ID without mutating the input', () => {
-    const input = [user('2', 'b'), user('3', 'a'), user('1', 'b')]
+    const input = [
+      user('2', { screenName: 'b' }),
+      user('3', { screenName: 'a' }),
+      user('1', { screenName: 'b' }),
+    ]
 
     expect(sortUsers(input).map((u) => u.id)).toEqual(['3', '1', '2'])
     expect(input.map((u) => u.id)).toEqual(['2', '3', '1'])
