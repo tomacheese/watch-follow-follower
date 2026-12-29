@@ -3,8 +3,13 @@ import { TwitterOpenApi } from 'twitter-openapi-typescript'
 import { Logger } from '@book000/node-utils'
 import { diffUsers } from './core/diff.js'
 import { normalizeUserSnapshot } from './core/normalize.js'
-import { type DiffFile, type SnapshotFile } from './core/types.js'
+import {
+  type DiffFile,
+  type SnapshotFile,
+  type UserSnapshot,
+} from './core/types.js'
 import { fetchAllUsers } from './app/fetch-users.js'
+import { annotateRemovedUsers } from './app/lookup-account-status.js'
 import { cycleTLSFetchWithProxy, cleanupCycleTLS } from './infra/cycletls.js'
 import { createGuardedFetch } from './infra/remote-config-fetch.js'
 import {
@@ -124,7 +129,7 @@ async function main(): Promise<void> {
         })
       )
 
-      return { targetUserId, followers, following }
+      return { client, targetUserId, followers, following }
     }
 
     let cookies = await getAuthCookies(credentials)
@@ -143,7 +148,7 @@ async function main(): Promise<void> {
         throw refreshError
       }
     }
-    const { targetUserId, followers, following } = snapshots
+    const { client, targetUserId, followers, following } = snapshots
 
     const targetDir = path.join(
       OUTPUT_DIR,
@@ -178,6 +183,29 @@ async function main(): Promise<void> {
       const followersDiff = diffUsers(previousFollowers?.users, followers)
       const followingDiff = diffUsers(previousFollowing?.users, following)
 
+      // A user can be in both removed lists, so look each ID up once
+      const removedById = new Map(
+        [...followersDiff.removed, ...followingDiff.removed].map((user) => [
+          user.id,
+          user,
+        ])
+      )
+      const annotated = await annotateRemovedUsers(
+        client,
+        removedById.values().toArray()
+      )
+      const annotatedById = new Map(annotated.map((user) => [user.id, user]))
+      const withStatus = (users: UserSnapshot[]) =>
+        users.flatMap((user) => annotatedById.get(user.id) ?? [])
+      const followersChanges = {
+        added: followersDiff.added,
+        removed: withStatus(followersDiff.removed),
+      }
+      const followingChanges = {
+        added: followingDiff.added,
+        removed: withStatus(followingDiff.removed),
+      }
+
       const diff: DiffFile = {
         targetUsername,
         targetUserId,
@@ -190,8 +218,8 @@ async function main(): Promise<void> {
           followers: followersFetchedAt,
           following: followingFetchedAt,
         },
-        followers: followersDiff,
-        following: followingDiff,
+        followers: followersChanges,
+        following: followingChanges,
       }
 
       writeJsonFile(diffPath, diff)
@@ -213,8 +241,8 @@ async function main(): Promise<void> {
         await sendDiscordNotification(discordConfig.webhookUrl, {
           targetUsername,
           checkedAt: new Date().toISOString(),
-          followers: followersDiff,
-          following: followingDiff,
+          followers: followersChanges,
+          following: followingChanges,
         })
       }
     } else {

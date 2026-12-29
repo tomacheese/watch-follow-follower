@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { sendDiscordNotification } from '../../src/presentation/discord.js'
-import { type UserSnapshot } from '../../src/core/types.js'
+import { type RemovedUser, type UserSnapshot } from '../../src/core/types.js'
 import { user } from '../helpers.js'
 
 const WEBHOOK = 'https://discord.invalid/webhook'
@@ -16,9 +16,15 @@ interface Body {
 
 const none = { added: [], removed: [] }
 
+const gone = (
+  id: string,
+  status: RemovedUser['status'] = 'active',
+  screenName = `user${id}`
+): RemovedUser => ({ ...user(id, { screenName }), status })
+
 async function notify(
-  followers: { added: UserSnapshot[]; removed: UserSnapshot[] },
-  following: { added: UserSnapshot[]; removed: UserSnapshot[] } = none,
+  followers: { added: UserSnapshot[]; removed: RemovedUser[] },
+  following: { added: UserSnapshot[]; removed: RemovedUser[] } = none,
   response = new Response(null, { status: 204 })
 ) {
   const fetchMock = vi.fn<typeof fetch>(() => Promise.resolve(response))
@@ -41,7 +47,7 @@ describe('sendDiscordNotification', () => {
   it('builds one embed per changed list with counts and links', async () => {
     const body = await notify(
       { added: [user('1', { screenName: 'alice' })], removed: [] },
-      { added: [], removed: [user('2', { screenName: 'bob' })] }
+      { added: [], removed: [gone('2', 'active', 'bob')] }
     )
 
     expect(body?.embeds.map((e) => e.title)).toEqual([
@@ -54,6 +60,39 @@ describe('sendDiscordNotification', () => {
     ])
     expect(body?.embeds[0].footer.text).toBe('チェック対象ユーザー: @me')
     expect(body?.embeds[0].timestamp).toBe('2026-01-01T00:00:00.000Z')
+  })
+
+  it('annotates removed users by status', async () => {
+    const statuses = [
+      'suspended',
+      'deleted',
+      'unavailable',
+      'unknown',
+      'active',
+    ] as const
+    const body = await notify({
+      added: [],
+      removed: statuses.map((status) => gone(status, status, status)),
+    })
+    const link = (name: string) => `[@${name}](https://twitter.com/${name})`
+
+    expect(body?.embeds[0].fields[1].value).toBe(
+      `追加: なし\n削除: ${link('suspended')} (凍結), ${link('deleted')} (アカウント削除), ${link('unavailable')} (利用不可), ${link('unknown')} (状態不明), ${link('active')}`
+    )
+  })
+
+  it('counts annotations toward the length limit', async () => {
+    const users = Array.from({ length: 100 }, (_, i) =>
+      gone(String(i), 'deleted')
+    )
+    const body = await notify({ added: users, removed: users })
+    const value = body?.embeds[0].fields[1].value ?? ''
+    const [, removedLine] = value.split('\n', 2)
+
+    expect(value.length).toBeLessThanOrEqual(1024)
+    expect(
+      removedLine.slice(0, removedLine.indexOf(' ほか ')).length
+    ).toBeLessThanOrEqual('削除: '.length + 480)
   })
 
   it('omits the unchanged list', async () => {
@@ -71,7 +110,10 @@ describe('sendDiscordNotification', () => {
       const users = Array.from({ length: 100 }, (_, i) =>
         user(String(i), { screenName: `${prefix}${i}` })
       )
-      const body = await notify({ added: users, removed: users })
+      const body = await notify({
+        added: users,
+        removed: users.map((u) => ({ ...u, status: 'active' })),
+      })
       const value = body?.embeds[0].fields[1].value ?? ''
 
       expect(value.length).toBeLessThanOrEqual(1024)

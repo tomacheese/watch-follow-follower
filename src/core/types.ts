@@ -26,6 +26,19 @@ export interface SnapshotFile {
 }
 
 /**
+ * Current state of an account that left a list. `deleted` includes deactivated
+ * accounts, and `active` means an ordinary removal.
+ */
+export type AccountStatus =
+  'suspended' | 'deleted' | 'unavailable' | 'active' | 'unknown'
+
+export interface RemovedUser extends UserSnapshot {
+  status: AccountStatus
+  /** Raw reason from the API, set only for `suspended` and `unavailable`. */
+  statusReason?: string
+}
+
+/**
  * Diff file (`diff.json`) persisted to disk.
  */
 export interface DiffFile {
@@ -47,10 +60,10 @@ export interface DiffFile {
   }
   followers: {
     added: UserSnapshot[]
-    removed: UserSnapshot[]
+    removed: RemovedUser[]
   }
   following: {
     added: UserSnapshot[]
-    removed: UserSnapshot[]
+    removed: RemovedUser[]
   }
 }
