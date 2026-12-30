@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
     debug: vi.fn(),
   },
   getClient: vi.fn(),
+  getUserByScreenName: vi.fn(),
   getAuthCookies: vi.fn(),
   invalidateCachedCookies: vi.fn(),
 }))
@@ -44,7 +45,20 @@ function client(followers: string[], following: string[] = []) {
     Promise.resolve({ data: { data: ids.map((id) => item(id)), cursor: {} } })
   return {
     getUserApi: () => ({
-      getUserByScreenName: () => Promise.resolve({ data: item('100') }),
+      getUserByScreenName: mocks.getUserByScreenName.mockImplementation(
+        ({ screenName }: { screenName: string }) =>
+          Promise.resolve({
+            data: {
+              ...item('100'),
+              raw: {
+                result: {
+                  typename: 'UserUnavailable',
+                  reason: screenName === 'me' ? '' : 'Suspended',
+                },
+              },
+            },
+          })
+      ),
     }),
     getUserListApi: () => ({
       getFollowers: page(followers),
@@ -143,6 +157,61 @@ describe('main', () => {
     await expect(run()).resolves.toBe(0)
     expect(webhook).toHaveBeenCalledTimes(2)
     expect(savedFollowers()).toEqual(['1', '2'])
+  })
+
+  it('records the status of removed users, looking each one up once', async () => {
+    mocks.getClient.mockResolvedValue(client(['1', '2'], ['1']))
+    await run()
+    mocks.getClient.mockResolvedValue(client(['2', '3']))
+    mocks.getUserByScreenName.mockClear()
+
+    await run()
+
+    const removed = [
+      { id: '1', status: 'suspended', statusReason: 'Suspended' },
+    ]
+    expect(read('diff.json')).toMatchObject({
+      followers: { removed },
+      following: { removed },
+    })
+    // The target user, then the one removed user
+    expect(mocks.getUserByScreenName.mock.calls).toEqual([
+      [{ screenName: 'me' }],
+      [{ screenName: 'user1' }],
+    ])
+  })
+
+  it('still notifies and saves when a status lookup fails', async () => {
+    mocks.getClient.mockResolvedValue(client(['1']))
+    await run()
+    const failing = client(['2'])
+    const { getUserByScreenName } = failing.getUserApi()
+    getUserByScreenName.mockImplementation(({ screenName }) =>
+      screenName === 'me'
+        ? Promise.resolve({
+            data: { user: { restId: '100', legacy: { screenName } } },
+          })
+        : // 401 is not retried, which keeps the test fast
+          Promise.reject(
+            Object.assign(new Error('unauthorized'), {
+              response: { status: 401 },
+            })
+          )
+    )
+    mocks.getClient.mockResolvedValue({
+      ...failing,
+      getUserApi: () => ({ getUserByScreenName }),
+    })
+
+    await expect(run()).resolves.toBe(0)
+
+    expect(read('diff.json').followers.removed).toMatchObject([
+      { id: '1', status: 'unknown' },
+    ])
+    expect(webhook).toHaveBeenCalledTimes(1)
+    expect(savedFollowers()).toEqual(['2'])
+    expect(mocks.logger.warn).not.toHaveBeenCalled()
+    expect(mocks.logger.error).not.toHaveBeenCalled()
   })
 
   const unauthorized = Object.assign(new Error('unauthorized'), {

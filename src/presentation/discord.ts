@@ -1,4 +1,8 @@
-import { type UserSnapshot } from '../core/types.js'
+import {
+  type AccountStatus,
+  type RemovedUser,
+  type UserSnapshot,
+} from '../core/types.js'
 
 /**
  * Maximum text length of each of the added / removed user lists.
@@ -6,12 +10,21 @@ import { type UserSnapshot } from '../core/types.js'
  */
 const MAX_USERS_TEXT_LENGTH = 480
 
+/** Annotations for removed users. */
+const STATUS_LABELS: Record<AccountStatus, string> = {
+  suspended: ' (凍結)',
+  deleted: ' (アカウント削除)',
+  unavailable: ' (利用不可)',
+  unknown: ' (状態不明)',
+  active: '',
+}
+
 /**
  * Build a Discord embed. User-facing strings are intentionally Japanese.
  */
 function buildDiscordEmbed(params: {
   title: string
-  diff: { added: UserSnapshot[]; removed: UserSnapshot[] }
+  diff: { added: UserSnapshot[]; removed: RemovedUser[] }
   targetUsername: string
   checkedAt: string
 }): Record<string, unknown> {
@@ -21,14 +34,14 @@ function buildDiscordEmbed(params: {
 
   // A Discord embed field value is limited to 1024 characters; exceeding it returns 400,
   // the snapshot is never updated, and notification fails permanently. Keep each section within the limit.
-  const formatUsers = (users: UserSnapshot[]): string => {
+  const formatUsers = (users: (UserSnapshot | RemovedUser)[]): string => {
     if (users.length === 0) {
       return 'なし'
     }
     const links: string[] = []
     let length = 0
     for (const user of users.slice(0, 20)) {
-      const link = `[@${user.screenName}](https://twitter.com/${encodeURIComponent(user.screenName)})`
+      const link = `[@${user.screenName}](https://twitter.com/${encodeURIComponent(user.screenName)})${'status' in user ? STATUS_LABELS[user.status] : ''}`
       if (length + link.length > MAX_USERS_TEXT_LENGTH) {
         break
       }
@@ -74,8 +87,8 @@ export async function sendDiscordNotification(
   payload: {
     targetUsername: string
     checkedAt: string
-    followers: { added: UserSnapshot[]; removed: UserSnapshot[] }
-    following: { added: UserSnapshot[]; removed: UserSnapshot[] }
+    followers: { added: UserSnapshot[]; removed: RemovedUser[] }
+    following: { added: UserSnapshot[]; removed: RemovedUser[] }
   }
 ): Promise<void> {
   const followerChanges =
