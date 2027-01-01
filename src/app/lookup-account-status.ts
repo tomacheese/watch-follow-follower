@@ -18,6 +18,25 @@ const RETRY_OPTIONS = {
 interface Status {
   status: AccountStatus
   statusReason?: string
+  statusMessage?: string
+}
+
+function classifyUnavailable({
+  reason,
+  message,
+}: {
+  reason?: string
+  message?: string
+}): Status {
+  if (reason === 'Suspended') {
+    return { status: 'suspended', statusReason: reason }
+  }
+  if (/deactivated/i.test(message ?? '')) return { status: 'deleted' }
+  return {
+    status: 'unavailable',
+    statusReason: reason,
+    ...(message && { statusMessage: message }),
+  }
 }
 
 async function lookupStatus(
@@ -39,10 +58,7 @@ async function lookupStatus(
   if (byName) {
     const result = byName.data.raw.result
     if (result?.typename === 'UserUnavailable') {
-      return {
-        status: result.reason === 'Suspended' ? 'suspended' : 'unavailable',
-        statusReason: result.reason,
-      }
+      return classifyUnavailable(result)
     }
     if (result?.typename !== 'User') return { status: 'unknown' }
     if (result.restId === user.id) return { status: 'active' }
@@ -56,7 +72,22 @@ async function lookupStatus(
   const entries: ({ typename?: string } | undefined)[] = byId.data
   if (entries.length === 0) return { status: 'unknown' }
   if (entries[0] === undefined) return { status: 'deleted' }
-  return { status: entries[0].typename === 'User' ? 'active' : 'unknown' }
+  if (entries[0].typename === 'User') return { status: 'active' }
+  if (entries[0].typename !== 'UserUnavailable') return { status: 'unknown' }
+
+  // The entry carries no reason, so ask for the account itself.
+  const byRestId = await withRetry(
+    () =>
+      // eslint-disable-next-line @typescript-eslint/no-deprecated -- only this method tells why an ID is unavailable
+      client.getUserApi().getUserByRestId({ userId: user.id }),
+    RETRY_OPTIONS
+  )
+  const result = byRestId.data.raw.result
+  if (result?.typename === 'UserUnavailable') return classifyUnavailable(result)
+  if (result?.typename === 'User' && result.restId === user.id) {
+    return { status: 'active' }
+  }
+  return { status: 'unknown' }
 }
 
 /**

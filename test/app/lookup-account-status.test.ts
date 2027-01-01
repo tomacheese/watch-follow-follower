@@ -24,15 +24,18 @@ const ids = (...entries: unknown[]) => {
 
 function client(
   byName: () => Promise<unknown>,
-  byId: () => Promise<unknown> = ids(undefined)
+  byId: () => Promise<unknown> = ids(undefined),
+  byRestId: () => Promise<unknown> = noData
 ) {
   const getUserByScreenName = vi.fn(byName)
   const getUsersVerifiedAvatars = vi.fn(byId)
+  const getUserByRestId = vi.fn(byRestId)
   return {
     getUserByScreenName,
     getUsersVerifiedAvatars,
+    getUserByRestId,
     api: {
-      getUserApi: () => ({ getUserByScreenName }),
+      getUserApi: () => ({ getUserByScreenName, getUserByRestId }),
       getUsersApi: () => ({ getUsersVerifiedAvatars }),
     } as unknown as TwitterOpenApiClient,
   }
@@ -92,6 +95,69 @@ describe('annotateRemovedUsers', () => {
       status: 'deleted',
     })
     expect(deleted.getUserByScreenName).toHaveBeenCalledTimes(1)
+  })
+
+  const unavailable = (reason: string, message?: string) =>
+    found({ typename: 'UserUnavailable', reason, message })
+  const byRestId = (result: () => Promise<unknown>) =>
+    client(noData, ids({ typename: 'UserUnavailable' }), result)
+
+  it.each([
+    [
+      'deactivated',
+      unavailable('NoReason', 'User is deactivated'),
+      { status: 'deleted' },
+    ],
+    [
+      'suspended',
+      unavailable('Suspended', 'x'),
+      { status: 'suspended', statusReason: 'Suspended' },
+    ],
+    [
+      'otherwise unavailable',
+      unavailable('Other', 'x'),
+      { status: 'unavailable', statusReason: 'Other', statusMessage: 'x' },
+    ],
+    [
+      'unavailable without a message',
+      unavailable('Other'),
+      { status: 'unavailable', statusReason: 'Other' },
+    ],
+    [
+      'an existing user',
+      found({ typename: 'User', restId: '1' }),
+      { status: 'active' },
+    ],
+  ])('classifies an unavailable ID entry (%s)', async (_name, result, want) => {
+    const fake = byRestId(result)
+
+    await expect(lookup(fake.api)).resolves.toStrictEqual({
+      ...user('1'),
+      ...want,
+    })
+    expect(fake.getUserByRestId).toHaveBeenCalledWith({ userId: '1' })
+  })
+
+  it.each([
+    ['fails', noData],
+    ['is unexpected', found(null)],
+    ['is another user', found({ typename: 'User', restId: '2' })],
+  ])('reports unknown when the ID result %s', async (_name, result) => {
+    const fake = byRestId(result)
+
+    await expect(lookup(fake.api)).resolves.toMatchObject({
+      status: 'unknown',
+    })
+    expect(fake.getUserByRestId).toHaveBeenCalled()
+  })
+
+  it('reports a deactivated screen-name result as deleted', async () => {
+    const fake = client(unavailable('NoReason', 'User is deactivated'))
+
+    await expect(lookup(fake.api)).resolves.toStrictEqual({
+      ...user('1'),
+      status: 'deleted',
+    })
   })
 
   const failure = () =>

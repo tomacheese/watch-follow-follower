@@ -36,6 +36,8 @@ export interface RemovedUser extends UserSnapshot {
   status: AccountStatus
   /** Raw reason from the API, set only for `suspended` and `unavailable`. */
   statusReason?: string
+  /** Raw message from the API, set only for `unavailable`. */
+  statusMessage?: string
 }
 
 /**
