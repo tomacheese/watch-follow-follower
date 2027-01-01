@@ -94,7 +94,7 @@ Each removed user in `diff.json` has a `status`, checked when the removal is det
 | `active`      | The account still exists (unfollow or block).                 |
 | `unknown`     | The lookup failed.                                            |
 
-`statusReason` holds the raw reason from the API for `suspended` and `unavailable`.
+`statusReason` holds the raw reason from the API for `suspended` and `unavailable`. `statusMessage` holds the raw API message for `unavailable`, when the API provides one.
 
 ## Docker
 
